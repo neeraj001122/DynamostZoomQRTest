@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Document</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=0">
+</head>
+
+<body>
+  <button id="btn1">test create scanner</button><br>
+  <button id="btn-zoom-range" style="z-index:1;position:absolute;">zoom range</button><br>
+  <button id="btn-set-zoom" style="z-index:1;position:absolute;">set zoom</button><br>
+  <button id="btn-set-macro" style="z-index:1;position:absolute;">macro camera</button><br>
+  <button id="btn-close-camera" style="z-index:1;position:absolute;">close camera</button><br>
+  <canvas id="qr-area" style="height:50vh;position:fixed;bottom:0;z-index:1;"></canvas>
+  <script src="./dist/easy-barcode-scanner.js" data-license=""></script>
+  <script>
+    // This is just a simple example. Our products support development in a variety of engineering environments.
+    let pScanner, scanner, maxZoom = 5, range;
+    document.getElementById('btn1').addEventListener('click', async () => {
+      scanner = await (pScanner || (pScanner = EasyBarcodeScanner.createInstance("./mobile-native.ui.xml")));
+      Object.assign(scanner.getUIElement().style, {
+        position: 'fixed',
+        left: '0',
+        top: '0',
+        width: '100%',
+        height: '50vh',
+      });
+      document.body.appendChild(scanner.getUIElement());
+      // Set to allow saving the original image information of each frame
+      scanner.isSaveOriginalCanvas = true;
+
+      console.log(scanner)
+      
+      scanner.onFrameRead = (txt, details) => {
+        // Display the QR code image in the canvas
+        if (!details?.barcodeResultItems?.[0]?.location?.boundingRect) { return; }
+        let rect = details.barcodeResultItems[0].location.boundingRect;
+        let oriCanvas = scanner.originalCanvas;
+        let qrCanvas = document.getElementById('qr-area');
+        qrCanvas.width = rect.right - rect.left;
+        qrCanvas.height = rect.bottom - rect.top;
+        let ctx = qrCanvas.getContext('2d');
+        ctx.drawImage(oriCanvas, rect.left, rect.top, qrCanvas.width, qrCanvas.height, 0, 0, qrCanvas.width, qrCanvas.height);
+      }
+
+      // Set to decode only QR-CODE
+      let ss = await scanner._cvRouter.getSimplifiedSettings(scanner.templateName);
+      ss.barcodeSettings.barcodeFormatIds = scanner.EnumBarcodeFormat.BF_QR_CODE;
+      await scanner._cvRouter.updateSettings(scanner.templateName, ss);
+
+      await scanner.open();
+
+      // Get zoom range
+      range = await scanner.camera.getZoomRange();
+    });
+
+    document.getElementById('btn-zoom-range').addEventListener('click', async () => {
+      if(!range) {
+        return alert('Not Supported.');
+      }
+      alert(`Zoom Range: ${range.min} - ${range.max}`);
+    });
+    document.getElementById('btn-set-zoom').addEventListener('click', async () => {
+      if(!range) {
+        return alert('Not Supported.');;
+      }
+      const zoom = await range.max > maxZoom ? maxZoom : range.max;
+      await scanner.camera.setZoom(zoom);
+    });
+    document.getElementById('btn-set-macro').addEventListener('click', async () => {
+      await scanner.camera.requestCamera('macro-back');
+    });
+    document.getElementById('btn-close-camera').addEventListener('click', async () => {
+      await scanner.close();
+      scanner.getUIElement().remove();
+    });
+  </script>
+
+</body>
+
+</html>
